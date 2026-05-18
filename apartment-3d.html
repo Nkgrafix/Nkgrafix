@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Apartment 3D Walkthrough - Appliance Layout Planner</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #11121a; font-family: -apple-system, Segoe UI, Roboto, sans-serif; }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  #overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(10,11,18,0.92); color: #e8e8ef; text-align: center; z-index: 20; cursor: pointer;
+  }
+  #overlay .card { max-width: 520px; padding: 32px 36px; }
+  #overlay h1 { font-size: 22px; margin-bottom: 6px; }
+  #overlay h2 { font-size: 13px; font-weight: 400; color: #9aa0b4; margin-bottom: 20px; }
+  #overlay .start { display: inline-block; background: #4f7cff; color: #fff; padding: 12px 26px;
+    border-radius: 10px; font-weight: 600; font-size: 15px; }
+  #overlay .keys { margin-top: 22px; font-size: 13px; color: #b9bdcc; line-height: 1.9; }
+  #overlay kbd { background: #2a2c3a; border: 1px solid #3a3d4f; border-radius: 5px;
+    padding: 1px 7px; font-family: monospace; font-size: 12px; }
+
+  #hud { position: fixed; left: 14px; top: 14px; z-index: 10; color: #d6d9e6;
+    background: rgba(16,18,28,0.82); border: 1px solid #2a2d3d; border-radius: 10px;
+    padding: 12px 14px; font-size: 12px; line-height: 1.7; max-width: 230px; pointer-events: none; }
+  #hud b { color: #fff; }
+  #hud .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  #hud .g { background: #46d17a; } #hud .r { background: #ff5a5a; }
+  #help { position: fixed; right: 14px; top: 14px; z-index: 10; color: #9aa0b4;
+    background: rgba(16,18,28,0.82); border: 1px solid #2a2d3d; border-radius: 10px;
+    padding: 10px 13px; font-size: 11px; line-height: 1.8; }
+  #help kbd { background: #2a2c3a; border: 1px solid #3a3d4f; border-radius: 4px; padding: 0 5px; font-size: 10px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud">
+  <b>Apartment Layout Planner</b><br/>
+  <span class="dot g"></span>Recommended spot — 2-tier rack<br/>
+  <span class="dot r"></span>Avoid — don't stack on fridge<br/>
+  <span style="color:#7d8298">Walk into the kitchen to see the rack.</span>
+</div>
+
+<div id="help">
+  <kbd>W A S D</kbd> move &nbsp; <kbd>Mouse</kbd> look<br/>
+  <kbd>V</kbd> overview &nbsp; <kbd>L</kbd> labels &nbsp; <kbd>Esc</kbd> release
+</div>
+
+<div id="overlay">
+  <div class="card">
+    <h1>Your Apartment — 3D Walkthrough</h1>
+    <h2>Reconstructed from your video: main room, sewing corner & kitchen</h2>
+    <div class="start">Click to enter &nbsp;&rarr;</div>
+    <div class="keys">
+      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> &mdash; walk &nbsp;&nbsp; <kbd>Mouse</kbd> &mdash; look around<br/>
+      <kbd>V</kbd> &mdash; toggle bird's-eye overview &nbsp;&nbsp; <kbd>L</kbd> &mdash; toggle labels<br/>
+      <kbd>Esc</kbd> &mdash; release the mouse
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+// ---------- core ----------
+const app = document.getElementById('app');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0f1018);
+scene.fog = new THREE.Fog(0x0f1018, 14, 26);
+
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.05, 100);
+const overCam = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 100);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+
+// ---------- lighting ----------
+scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x20202a, 0.85));
+const sun = new THREE.DirectionalLight(0xfff2d8, 0.9);
+sun.position.set(8, 12, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -14; sun.shadow.camera.right = 14;
+sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -14;
+scene.add(sun);
+// purple LED ambiance like the video
+const led = new THREE.PointLight(0x7a5cff, 0.5, 12);
+led.position.set(2.4, 2.5, 2.5);
+scene.add(led);
+// warm kitchen window glow
+const kGlow = new THREE.PointLight(0xffb866, 0.7, 7);
+kGlow.position.set(7.6, 1.9, 0.5);
+scene.add(kGlow);
+
+// ---------- materials ----------
+const M = (c, o={}) => new THREE.MeshStandardMaterial({ color:c, roughness:0.85, metalness:0.05, ...o });
+const matMainFloor = M(0xd9d2c2, { roughness:0.6 });
+const matKitFloor  = M(0xe6e3da, { roughness:0.55 });
+const matWall      = M(0xece8e2);
+const matDark      = M(0x16161c, { roughness:0.5 });
+const matBlackGloss= M(0x101015, { roughness:0.25, metalness:0.3 });
+const matWhite     = M(0xf1f1f3, { roughness:0.5 });
+const matSilver    = M(0xb9bdc4, { roughness:0.35, metalness:0.6 });
+const matWood      = M(0x6b4a2e);
+const matWoodDark  = M(0x4a3320);
+const matMetal     = M(0x26262c, { roughness:0.4, metalness:0.5 });
+const matSkin      = M(0xd6b496, { roughness:0.7 });
+const matCurtain   = M(0x3a3530, { roughness:0.95 });
+const matCounter   = M(0x23232a, { roughness:0.4 });
+
+// ---------- helpers ----------
+// place a box by its FOOTPRINT centre + base height on the floor
+function box(w,h,d, mat, cx, baseY, cz, parent=scene){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+  m.position.set(cx, baseY + h/2, cz);
+  m.castShadow = true; m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+function cyl(r,h, mat, cx, baseY, cz, parent=scene){
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,20), mat);
+  m.position.set(cx, baseY + h/2, cz);
+  m.castShadow = true; m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+// ---------- floor ----------
+function floorTile(x0,z0,x1,z1, mat){
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(x1-x0, z1-z0), mat);
+  g.rotation.x = -Math.PI/2;
+  g.position.set((x0+x1)/2, 0, (z0+z1)/2);
+  g.receiveShadow = true;
+  scene.add(g);
+  // grid lines for a tiled look
+  const grid = new THREE.GridHelper(Math.max(x1-x0,z1-z0), Math.round(Math.max(x1-x0,z1-z0)/0.6), 0x9a9484, 0x9a9484);
+  grid.material.opacity = 0.25; grid.material.transparent = true;
+  grid.position.set((x0+x1)/2, 0.01, (z0+z1)/2);
+  scene.add(grid);
+}
+floorTile(0,0,6,5, matMainFloor);
+floorTile(6,0,9.2,3, matKitFloor);
+
+// ---------- walls ----------
+const WH = 2.8, WT = 0.1;
+// main room
+box(WT, WH, 5,   matWall, 0,   0, 2.5);              // west
+box(6,  WH, WT,  matWall, 3,   0, 0);                // north
+box(3.6,WH, WT,  matWall, 1.8, 0, 5);                // south left (entrance gap 3.6-4.8)
+box(1.2,WH, WT,  matWall, 5.4, 0, 5);                // south right
+box(WT, WH, 0.8, matWall, 6,   0, 0.4);              // east (doorway gap 0.8-1.9)
+box(WT, WH, 3.1, matWall, 6,   0, 3.45);             // east lower
+// kitchen
+box(WT, WH, 3,   matWall, 9.2, 0, 1.5);              // east
+box(3.2,WH, WT,  matWall, 7.6, 0, 0);                // north
+box(3.2,WH, WT,  matWall, 7.6, 0, 3);                // south
+
+// entrance door panel
+box(1.15, 2.25, 0.06, matWoodDark, 4.2, 0, 4.99);
+// kitchen window (emissive panel on north wall)
+const win = box(1.4, 1.1, 0.04, M(0xffd9a0,{emissive:0xffb060, emissiveIntensity:0.9}), 7.6, 1.0, 0.06);
+
+// ================= MAIN ROOM =================
+
+// --- Bed (against north wall) ---
+const bed = new THREE.Group(); scene.add(bed);
+box(2.2, 0.45, 2.0, matDark, 1.5, 0.0, 1.35, bed);          // mattress base
+box(2.2, 0.18, 2.0, M(0x202028), 1.5, 0.45, 1.35, bed);     // duvet
+box(0.8, 0.22, 0.5, M(0x33333d), 1.05, 0.55, 0.6, bed);     // pillow
+box(0.8, 0.22, 0.5, M(0x33333d), 1.95, 0.55, 0.6, bed);     // pillow
+box(2.3, 1.25, 0.12, matDark, 1.5, 0.0, 0.28, bed);         // tufted headboard
+// headboard buttons
+for(let i=0;i<5;i++) for(let j=0;j<3;j++){
+  const b=new THREE.Mesh(new THREE.SphereGeometry(0.035,8,8), M(0x000000,{metalness:0.6,roughness:0.3}));
+  b.position.set(0.55+i*0.42, 0.55+j*0.32, 0.35); bed.add(b);
+}
+// curtains behind bed
+box(2.6, 1.9, 0.08, matCurtain, 1.4, 0.85, 0.12);
+
+// --- Work desk (west wall) ---
+const desk = new THREE.Group(); scene.add(desk);
+box(0.7, 0.74, 1.6, matWhite, 0.5, 0.0, 3.7, desk);         // desk body
+box(0.55, 0.04, 0.32, matBlackGloss, 0.55, 0.78, 3.7, desk);// monitor stand base
+box(0.05, 0.34, 0.05, matMetal, 0.55, 0.82, 3.7, desk);     // monitor neck
+const mon = box(0.07, 0.42, 0.95, M(0x05050a,{emissive:0x10243a,emissiveIntensity:0.5}), 0.6, 1.0, 3.7, desk);
+box(0.34, 0.02, 0.5, matBlackGloss, 0.62, 0.76, 4.35, desk);// laptop
+box(0.34, 0.24, 0.02, matBlackGloss, 0.62, 0.78, 4.55, desk);
+// office chair
+const chair = new THREE.Group(); scene.add(chair);
+cyl(0.04, 0.42, matMetal, 1.35, 0.0, 3.7, chair);
+box(0.5, 0.1, 0.5, matDark, 1.35, 0.42, 3.7, chair);
+box(0.5, 0.6, 0.1, matDark, 1.35, 0.52, 3.45, chair);
+
+// --- Standing mirror near entrance ---
+const mir = box(0.06, 1.9, 0.7, M(0x9fb6c4,{metalness:0.9,roughness:0.1}), 5.7, 0.05, 4.0);
+mir.rotation.z = 0.05;
+box(0.09, 2.0, 0.8, matMetal, 5.75, 0.0, 4.0);              // mirror frame
+
+// --- Entrance side table with stacked boxes ---
+box(0.6, 0.55, 0.5, matDark, 5.5, 0.0, 4.7);                // cabinet
+box(0.5, 0.16, 0.42, M(0xb8342c), 5.5, 0.55, 4.7);          // red box
+box(0.5, 0.12, 0.42, matWhite,    5.5, 0.71, 4.7);          // white box
+
+// ================= SEWING CORNER (main room, far corner) =================
+// small fridge — KEEP TOP CLEAR
+const fridge = box(0.55, 1.3, 0.55, matSilver, 5.6, 0.0, 4.55);
+box(0.04, 0.5, 0.04, M(0x888c92,{metalness:0.7}), 5.31, 0.55, 4.4); // handle
+// a light, allowed item on top: fruit basket
+cyl(0.16, 0.12, matWood, 5.6, 1.3, 4.55);
+for(let i=0;i<4;i++){
+  const f=new THREE.Mesh(new THREE.SphereGeometry(0.06,10,10), M([0xd14d3a,0xe0a32c,0xc44,0xe87][i]||0xd14d3a));
+  f.position.set(5.6+Math.cos(i*1.6)*0.07, 1.49, 4.55+Math.sin(i*1.6)*0.07); scene.add(f);
+}
+
+// mannequin (dress form)
+const mq = new THREE.Group(); scene.add(mq);
+cyl(0.03, 0.7, matMetal, 4.8, 0.0, 4.6, mq);                // stand pole
+box(0.4,0.04,0.4, matMetal, 4.8, 0.0, 4.6, mq);
+const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.22,0.62,16), matSkin);
+torso.position.set(4.8, 1.05, 4.6); torso.castShadow=true; mq.add(torso);
+const tShoul = new THREE.Mesh(new THREE.SphereGeometry(0.2,14,12), matSkin);
+tShoul.scale.set(1,0.5,0.7); tShoul.position.set(4.8,1.34,4.6); mq.add(tShoul);
+
+// sewing machine table
+box(1.0, 0.74, 0.55, matWhite, 3.9, 0.0, 4.65);
+box(0.5, 0.28, 0.22, M(0xe9e9ec), 3.95, 0.74, 4.65);        // machine body
+box(0.16, 0.34, 0.16, M(0xe9e9ec), 3.72, 0.74, 4.65);       // machine arm
+
+// ================= KITCHEN =================
+// counter + lower wood cabinets along east wall
+box(0.7, 0.85, 2.6, matWood, 8.75, 0.0, 1.5);               // cabinet body
+box(0.75, 0.06, 2.7, matCounter, 8.75, 0.85, 1.5);          // counter top
+// sink
+box(0.42, 0.12, 0.5, M(0x8a8e94,{metalness:0.7,roughness:0.3}), 8.7, 0.79, 0.85);
+cyl(0.02, 0.22, matMetal, 8.86, 0.91, 0.62);                // tap
+// gas cooker
+box(0.62, 0.16, 0.62, matBlackGloss, 8.72, 0.91, 2.25);
+for(const [a,b] of [[-0.13,-0.13],[0.13,-0.13],[-0.13,0.13],[0.13,0.13]])
+  cyl(0.09, 0.03, matMetal, 8.72+a, 1.07, 2.25+b);          // burners
+// a pot
+cyl(0.14, 0.16, M(0x2a2a2a), 8.72, 1.1, 2.25);
+// wall-mounted cabinet (high)
+box(0.4, 0.6, 1.6, matWoodDark, 8.85, 1.9, 1.4);
+
+// ===== RECOMMENDED 2-TIER RACK (kitchen free corner) =====
+const rack = new THREE.Group(); scene.add(rack);
+const rx = 6.95, rz = 0.95;                                  // rack centre
+// 4 legs
+for(const [a,b] of [[-0.33,-0.28],[0.33,-0.28],[-0.33,0.28],[0.33,0.28]])
+  cyl(0.022, 1.55, matMetal, rx+a, 0.0, rz+b, rack);
+// lower shelf
+box(0.78, 0.04, 0.66, matMetal, rx, 0.52, rz, rack);
+// top shelf
+box(0.78, 0.04, 0.66, matMetal, rx, 1.05, rz, rack);
+// microwave on LOWER shelf
+const mw = box(0.55, 0.32, 0.42, matBlackGloss, rx-0.02, 0.56, rz, rack);
+box(0.34, 0.22, 0.02, M(0x1a2a3a,{emissive:0x1a3a55,emissiveIntensity:0.6}), rx-0.10, 0.61, rz+0.215, rack); // door window
+// air fryer on TOP shelf (open space above)
+const af = new THREE.Mesh(new THREE.CylinderGeometry(0.21,0.18,0.42,20), matBlackGloss);
+af.position.set(rx, 1.09+0.21, rz); af.castShadow=true; rack.add(af);
+const afTop = new THREE.Mesh(new THREE.CylinderGeometry(0.20,0.21,0.12,20), matDark);
+afTop.position.set(rx, 1.09+0.48, rz); rack.add(afTop);
+// dials
+for(const dx of [-0.07,0.07]){
+  const d=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.04,16), matMetal);
+  d.rotation.x=Math.PI/2; d.position.set(rx+dx, 1.09+0.30, rz+0.20); rack.add(d);
+}
+
+// ---------- floating labels ----------
+const labels = [];
+function makeLabel(text, color, x, y, z, w=1.7){
+  const cv = document.createElement('canvas'); cv.width=512; cv.height=160;
+  const c = cv.getContext('2d');
+  c.fillStyle = 'rgba(15,16,24,0.92)';
+  roundRect(c, 6,6,500,148,22); c.fill();
+  c.lineWidth=6; c.strokeStyle=color; roundRect(c,6,6,500,148,22); c.stroke();
+  c.fillStyle = color; c.beginPath(); c.arc(48,80,18,0,7); c.fill();
+  c.fillStyle='#fff'; c.font='bold 34px -apple-system,Segoe UI,sans-serif';
+  c.textBaseline='middle';
+  const lines = text.split('\n');
+  lines.forEach((ln,i)=> c.fillText(ln, 86, 80 + (i-(lines.length-1)/2)*40));
+  const tex = new THREE.CanvasTexture(cv); tex.anisotropy=8;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, depthTest:false }));
+  sp.scale.set(w, w*0.31, 1); sp.position.set(x,y,z);
+  sp.renderOrder = 999;
+  scene.add(sp); labels.push(sp); return sp;
+}
+function roundRect(c,x,y,w,h,r){
+  c.beginPath(); c.moveTo(x+r,y);
+  c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r);
+  c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath();
+}
+makeLabel('RECOMMENDED\nMicrowave + Air Fryer here', 0x46d17a, 6.95, 2.05, 0.95, 2.0);
+makeLabel("AVOID\nDon't stack on the fridge", 0xff5a5a, 5.6, 2.05, 4.55, 1.9);
+makeLabel('Air fryer needs\nopen space above', 0x6fc4ff, 6.95, 1.78, 0.95, 1.55);
+makeLabel('Kitchen', 0xffce5a, 7.6, 2.45, 1.5, 1.0);
+makeLabel('Sewing corner', 0xc89cff, 4.3, 2.45, 4.6, 1.3);
+
+// ---------- controls ----------
+const controls = new PointerLockControls(camera, renderer.domElement);
+camera.position.set(3, 1.6, 3.2);
+scene.add(controls.getObject());
+
+const overlay = document.getElementById('overlay');
+overlay.addEventListener('click', ()=> controls.lock());
+controls.addEventListener('lock',   ()=> overlay.style.display='none');
+controls.addEventListener('unlock', ()=> { if(!overview) overlay.style.display='flex'; });
+
+const keys = {};
+addEventListener('keydown', e=>{
+  keys[e.code]=true;
+  if(e.code==='KeyL'){ const v=!labels[0].visible; labels.forEach(l=>l.visible=v); }
+  if(e.code==='KeyV'){ overview=!overview; if(overview){ controls.unlock(); overlay.style.display='none'; }
+                       else { overlay.style.display='flex'; } }
+});
+addEventListener('keyup', e=> keys[e.code]=false);
+
+// ---------- movement + collision ----------
+const rects = [
+  { x0:0.4, z0:0.4, x1:5.6, z1:4.6 },   // main room
+  { x0:6.4, z0:0.4, x1:8.4, z1:2.6 },   // kitchen
+  { x0:5.4, z0:0.85,x1:6.6, z1:1.85 },  // doorway
+];
+function clampWalk(p){
+  let best=null, bd=Infinity;
+  for(const r of rects){
+    const cx=Math.min(Math.max(p.x,r.x0),r.x1);
+    const cz=Math.min(Math.max(p.z,r.z0),r.z1);
+    const d=(p.x-cx)**2+(p.z-cz)**2;
+    if(d<bd){ bd=d; best={cx,cz}; }
+  }
+  if(bd>0){ p.x=best.cx; p.z=best.cz; }
+}
+
+const vel = new THREE.Vector3();
+let overview = false, overAngle = 0;
+const clock = new THREE.Clock();
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if(controls.isLocked && !overview){
+    const speed = 2.6;
+    vel.set(0,0,0);
+    if(keys['KeyW']) vel.z += 1;
+    if(keys['KeyS']) vel.z -= 1;
+    if(keys['KeyA']) vel.x -= 1;
+    if(keys['KeyD']) vel.x += 1;
+    if(vel.lengthSq()>0){
+      vel.normalize().multiplyScalar(speed*dt);
+      controls.moveRight(vel.x);
+      controls.moveForward(vel.z);
+    }
+    const o = controls.getObject();
+    o.position.y = 1.6;
+    clampWalk(o.position);
+  }
+
+  led.intensity = 0.4 + Math.sin(performance.now()/700)*0.12;
+
+  if(overview){
+    overAngle += dt*0.18;
+    const R=9.5, cx=4.5, cz=2.4;
+    overCam.position.set(cx+Math.cos(overAngle)*R, 8.5, cz+Math.sin(overAngle)*R);
+    overCam.lookAt(cx, 0, cz);
+    renderer.render(scene, overCam);
+  } else {
+    renderer.render(scene, camera);
+  }
+}
+animate();
+
+addEventListener('resize', ()=>{
+  camera.aspect = overCam.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix(); overCam.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
