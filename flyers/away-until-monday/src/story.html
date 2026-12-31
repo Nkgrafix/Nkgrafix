@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Bri;src:url(bricolagegrotesque.ttf);font-weight:200 800}
+@font-face{font-family:Ins;src:url(instrumentsans.ttf);font-weight:400 700}
+*{margin:0;box-sizing:border-box}
+body{width:1080px;height:1920px;background:#09090a;overflow:hidden;position:relative;color:#f4f2ee;font-family:Ins;-webkit-font-smoothing:antialiased}
+.abs{position:absolute}
+.art{left:34px;top:52px;width:1080px;height:1920px;background:url(art.png) center/cover;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 260px)}
+.shade{inset:0;background:
+ linear-gradient(180deg,rgba(9,9,10,1) 0,rgba(9,9,10,1) 60px,rgba(9,9,10,.72) 330px,rgba(9,9,10,0) 430px),
+ linear-gradient(90deg,rgba(9,9,10,.75) 0,rgba(9,9,10,.45) 420px,rgba(9,9,10,0) 640px)}
+.wm{left:-330px;top:560px;width:800px;transform:rotate(-8deg);opacity:.05}
+.logo{left:72px;top:256px;width:108px}
+.links{right:73px;top:287px;text-align:right;font-weight:600;font-size:26px;line-height:40px;color:rgba(244,242,238,.78);letter-spacing:.2px;text-shadow:0 0 14px #09090a,0 0 6px #09090a}
+.eye{left:72px;top:480px;font-weight:700;font-size:25px;letter-spacing:3.6px;color:rgba(244,242,238,.62)}
+h1{left:72px;top:534px;font-family:Bri;font-weight:700;font-size:86px;line-height:90px;letter-spacing:-2px;font-variation-settings:"opsz" 40}
+.sub{left:72px;top:746px;font-size:36px;line-height:50px;color:rgba(244,242,238,.84);letter-spacing:-.3px}
+.card{left:72px;top:950px;width:936px;height:326px;border-radius:50px;background:#121214;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.frost{position:absolute;inset:0;border-radius:50px;overflow:hidden}
+.frost i{position:absolute;left:-38px;top:-898px;width:1080px;height:1920px;background:url(art.png) center/cover;filter:blur(30px) saturate(1.25) brightness(1.5)}
+.frost u{position:absolute;inset:0;background:linear-gradient(90deg,rgba(18,18,20,.94) 0,rgba(18,18,20,.72) 45%,rgba(18,18,20,.30) 100%)}
+.card:before{z-index:2;content:"";position:absolute;inset:0;border-radius:50px;padding:2px;background:linear-gradient(120deg,rgba(255,255,255,.62),rgba(255,255,255,.16) 40%,rgba(255,226,178,.28) 70%,rgba(255,232,196,.85));-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.c1{left:48px;top:46px;font-family:Bri;font-weight:700;font-size:45px;line-height:56px;letter-spacing:-.6px;font-variation-settings:"opsz" 24}
+.c1 span{color:rgba(244,242,238,.8)}
+.rule{left:48px;right:48px;top:196px;height:2px;background:rgba(255,255,255,.2)}
+.c2{left:48px;top:228px;font-size:36px;line-height:50px;color:rgba(244,242,238,.88);letter-spacing:-.3px}
+.c2 b{color:#fff;font-weight:700}
+.tile{left:72px;top:1360px;width:328px;height:330px;border-radius:46px;background:linear-gradient(180deg,#fbfaf7,#efede8);box-shadow:0 26px 60px rgba(0,0,0,.5)}
+.tile p{position:absolute;left:37px;bottom:34px;font-family:Bri;font-weight:700;font-size:50px;line-height:56px;letter-spacing:-1px;color:#0b0b0c;font-variation-settings:"opsz" 24}
+.grain{inset:0;opacity:.07;mix-blend-mode:overlay;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix type='saturate' values='0'/></filter><rect width='300' height='300' filter='url(%23n)'/></svg>")}
+</style></head><body>
+<div class="abs art"></div><div class="abs shade"></div>
+<img class="abs wm" src="logo.svg">
+<img class="abs logo" src="logo.svg">
+<div class="abs links">nkgrafix.com<br>@nkgrafix2020</div>
+<div class="abs eye">HAPPY NEW YEAR</div>
+<h1 class="abs">I’m away<br>until Monday.</h1>
+<div class="abs sub">Not available Thursday, Dec 31<br>to Sunday, Jan 3.</div>
+<div class="abs card"><div class="frost"><i></i><u></u></div><div class="abs c1">Any job that comes in now<br><span>gets delivered Monday morning.</span></div><div class="abs rule"></div><div class="abs c2">Need a flyer or a video? <b>DM me.</b></div></div>
+<div class="abs tile"><p>Back<br>Monday,<br>January 4.</p></div>
+<div class="abs grain"></div>
+</body></html>
